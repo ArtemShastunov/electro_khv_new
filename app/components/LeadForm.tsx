@@ -8,11 +8,13 @@ export default function LeadForm({ defaultService = '' }: { defaultService?: str
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<{ show: boolean, message: string, type: 'success' | 'error' }>({ show: false, message: '', type: 'success' })
   
+  // Добавляем поле website (это наш honeypot)
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
     comment: '',
-    service_type: defaultService
+    service_type: defaultService,
+    website: '' // <--- Ловушка
   })
 
   const showToast = (message: string, type: 'success' | 'error') => {
@@ -22,9 +24,16 @@ export default function LeadForm({ defaultService = '' }: { defaultService?: str
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    // Если бот заполнил скрытое поле "website", мы просто делаем вид, что всё ок,
+    // но никуда ничего не отправляем.
+    if (formData.website) {
+      showToast('Заявка успешно отправлена!', 'success') // Обманываем бота
+      return
+    }
+
     setLoading(true)
 
-    // Отправляем на наш API роут (создадим его в следующем шаге)
     const res = await fetch('/api/lead', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -33,7 +42,7 @@ export default function LeadForm({ defaultService = '' }: { defaultService?: str
 
     if (res.ok) {
       showToast('Заявка успешно отправлена! Мы свяжемся с вами.', 'success')
-      setFormData({ name: '', phone: '', comment: '', service_type: defaultService })
+      setFormData({ name: '', phone: '', comment: '', service_type: defaultService, website: '' })
     } else {
       showToast('Ошибка отправки. Попробуйте позже.', 'error')
     }
@@ -62,14 +71,25 @@ export default function LeadForm({ defaultService = '' }: { defaultService?: str
             <p className="text-gray-400 mb-6 text-sm">Оставьте заявку, и я свяжусь с вами в ближайшее время.</p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              
+              {/* HONEYPOT (Скрытое поле для ботов) */}
+              <input 
+                type="text" 
+                name="website" 
+                value={formData.website}
+                onChange={(e) => setFormData({...formData, website: e.target.value})}
+                className="hidden" 
+                tabIndex={-1} 
+                autoComplete="off" 
+              />
+
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">Имя *</label>
-                <input required type="text" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})}
+                <input required type="text" maxLength={50} value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})}
                   className="w-full px-4 py-3 rounded bg-brand-card border border-gray-700 text-white focus:border-brand-accent focus:outline-none transition-colors" placeholder="Ваше имя" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">Телефон *</label>
-                {/* Используем IMaskInput вместо обычного input */}
                 <IMaskInput
                   mask="+{7} (000) 000-00-00"
                   required
@@ -89,7 +109,7 @@ export default function LeadForm({ defaultService = '' }: { defaultService?: str
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-1">Комментарий</label>
-                <textarea rows={3} value={formData.comment} onChange={(e) => setFormData({...formData, comment: e.target.value})}
+                <textarea rows={3} maxLength={500} value={formData.comment} onChange={(e) => setFormData({...formData, comment: e.target.value})}
                   className="w-full px-4 py-3 rounded bg-brand-card border border-gray-700 text-white focus:border-brand-accent focus:outline-none transition-colors resize-none" placeholder="Опишите задачу"></textarea>
               </div>
               
