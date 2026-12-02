@@ -6,8 +6,15 @@ import LeadForm from './components/LeadForm'
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
+  // Загружаем данные из БД
   const { data: services } = await supabase.from('services').select('*').order('order', { ascending: true })
   const { data: portfolio } = await supabase.from('portfolio').select('*').limit(3)
+  const { data: settings } = await supabase.from('settings').select('*').limit(1).single()
+
+  // Подставляем тексты из настроек (или дефолтные, если база пустая)
+  const heroTitle = settings?.hero_title || 'Электромонтажные работы и сборка электрощитов'
+  const heroSubtitle = settings?.hero_subtitle || 'Частный мастер с 10-летним опытом. Работаю с квартирами, домами и коммерческими объектами в Хабаровске. Договор, гарантия, аккуратность.'
+  const aboutText = settings?.about_text || 'Меня зовут [Имя]. Более 10 лет занимаюсь электромонтажом в Хабаровске. Специализируюсь на сборке низковольтных щитов (до 1000 В) и комплексном электромонтаже.'
 
   return (
     <main className="min-h-screen overflow-hidden">
@@ -18,10 +25,10 @@ export default async function Home() {
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-3xl animate-fade-in-up">
             <h1 className="text-4xl md:text-6xl font-bold text-white leading-tight mb-6">
-              Электромонтажные работы <br /> <span className="text-brand-accent">и сборка электрощитов</span>
+              {heroTitle}
             </h1>
             <p className="text-lg md:text-xl text-gray-400 mb-8 max-w-2xl">
-              Частный мастер с 10-летним опытом. Работаю с квартирами, домами и коммерческими объектами в Хабаровске. Договор, гарантия, аккуратность.
+              {heroSubtitle}
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <a href="#lead-form" className="bg-brand-accent text-white font-bold py-3 px-8 rounded text-center hover:bg-brand-accent-hover transition-all shadow-lg shadow-brand-accent/30 hover:-translate-y-1">
@@ -140,6 +147,18 @@ export default async function Home() {
 
       {/* Калькулятор */}
       <Calculator />
+
+      {/* Блок Обо мне */}
+      <section id="about" className="py-20">
+        <div className="container mx-auto px-4">
+          <div className="max-w-3xl mx-auto text-center animate-fade-in-up">
+            <h2 className="text-3xl font-bold text-white mb-6">Обо мне</h2>
+            <p className="text-lg text-gray-400 leading-relaxed whitespace-pre-line">
+              {aboutText}
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* FAQ (Вопросы и ответы) */}
       <section className="py-20 bg-brand-card border-t border-gray-800">
