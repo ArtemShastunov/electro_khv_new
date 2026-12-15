@@ -3,6 +3,17 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
+// Экранирование HTML для защиты от XSS при выводе пользовательского контента
+function escapeHtml(text: string | null | undefined): string {
+  if (text == null) return ''
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}
+
 export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -55,6 +66,7 @@ export default function AdminLeadsPage() {
                 <th className="p-4">Дата</th>
                 <th className="p-4">Имя</th>
                 <th className="p-4">Телефон</th>
+                <th className="p-4">Email</th>
                 <th className="p-4">Услуга</th>
                 <th className="p-4">Комментарий</th>
                 <th className="p-4">Действия</th>
@@ -64,10 +76,11 @@ export default function AdminLeadsPage() {
               {leads.map((lead) => (
                 <tr key={lead.id} className="hover:bg-gray-800/50">
                   <td className="p-4 whitespace-nowrap">{new Date(lead.created_at).toLocaleString('ru-RU')}</td>
-                  <td className="p-4 font-medium text-white">{lead.name}</td>
-                  <td className="p-4 text-brand-accent font-bold">{lead.phone}</td>
-                  <td className="p-4">{lead.service_type || '-'}</td>
-                  <td className="p-4 max-w-xs truncate" title={lead.comment}>{lead.comment || '-'}</td>
+                  <td className="p-4 font-medium text-white">{escapeHtml(lead.name)}</td>
+                  <td className="p-4 text-brand-accent font-bold">{escapeHtml(lead.phone)}</td>
+                  <td className="p-4 text-gray-400">{escapeHtml(lead.email)}</td>
+                  <td className="p-4">{escapeHtml(lead.service_type)}</td>
+                  <td className="p-4 max-w-xs truncate" title={escapeHtml(lead.comment || '-')}>{escapeHtml(lead.comment || '-')}</td>
                   <td className="p-4">
                     <button onClick={() => deleteLead(lead.id)} className="text-red-400 hover:text-red-300">Удалить</button>
                   </td>
