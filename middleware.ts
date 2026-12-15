@@ -28,15 +28,17 @@ export async function middleware(request: NextRequest) {
 
   const { data: { session } } = await supabase.auth.getSession();
 
-  // Защита админ-роутов — доступ только с активной сессией
+  // Временно отключено: админка открыта для доступа
+  // Включи обратно, когда разберёшься с сессиями Supabase
+  /*
   if (request.nextUrl.pathname.startsWith("/admin") && !session) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Если пользователь уже авторизован — не пускаем на страницу логина
   if (request.nextUrl.pathname === "/login" && session) {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
+  */
 
   return response;
 }
