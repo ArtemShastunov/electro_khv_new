@@ -1,6 +1,9 @@
 import { supabase } from '../../lib/supabase'
 import Link from 'next/link'
 
+// Данные меняются через админку — отключаем кэш, иначе правки не видны
+export const dynamic = 'force-dynamic'
+
 export default async function PortfolioPage({ 
   searchParams 
 }: { 

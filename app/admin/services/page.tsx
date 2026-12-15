@@ -8,41 +8,81 @@ export default function AdminServicesPage() {
   const [loading, setLoading] = useState(true)
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState<any>({})
+  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
 
   const fetchServices = async () => {
-    const { data } = await supabase.from('services').select('*').order('order')
-    if (data) setServices(data)
+    const { data, error } = await supabase.from('services').select('*').order('order')
+    if (error) {
+      setStatus({ type: 'error', text: 'Ошибка загрузки услуг: ' + error.message })
+    } else {
+      setServices(data ?? [])
+    }
     setLoading(false)
   }
 
   useEffect(() => { fetchServices() }, [])
 
   const handleEdit = (service: any) => {
+    setStatus(null)
     setFormData(service)
     setIsEditing(true)
   }
 
   const handleAddNew = () => {
+    setStatus(null)
     setFormData({ title: '', slug: '', short_description: '', price_from: '', order: services.length + 1 })
     setIsEditing(true)
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (formData.id) {
-      // Обновляем существующую
-      await supabase.from('services').update(formData).eq('id', formData.id)
-    } else {
-      // Создаем новую
-      await supabase.from('services').insert([formData])
+    try {
+      setSaving(true)
+      setStatus(null)
+
+      // Только поля формы: лишний мусор из строки БД ломает запись
+      const payload = {
+        title: formData.title?.trim(),
+        slug: formData.slug?.trim(),
+        short_description: formData.short_description,
+        price_from: formData.price_from,
+        order: Number(formData.order) || 0,
+      }
+
+      if (!payload.title || !payload.slug) throw new Error('Заполните название и slug')
+
+      const { error } = formData.id
+        ? await supabase.from('services').update(payload).eq('id', formData.id)
+        : await supabase.from('services').insert([payload])
+
+      if (error) {
+        throw new Error(
+          error.code === '42501'
+            ? 'Отказано политикой RLS. Нужны политики для роли authenticated (см. supabase-setup.sql).'
+            : error.code === '23505'
+              ? 'Услуга с таким slug уже существует.'
+              : error.message
+        )
+      }
+
+      setIsEditing(false)
+      setStatus({ type: 'success', text: formData.id ? 'Услуга обновлена!' : 'Услуга добавлена!' })
+      fetchServices()
+    } catch (error: any) {
+      setStatus({ type: 'error', text: 'Ошибка сохранения: ' + error.message })
+    } finally {
+      setSaving(false)
     }
-    setIsEditing(false)
-    fetchServices()
   }
 
   const handleDelete = async (id: number) => {
     if (!confirm('Удалить услугу?')) return
-    await supabase.from('services').delete().eq('id', id)
+    const { error } = await supabase.from('services').delete().eq('id', id)
+    if (error) {
+      setStatus({ type: 'error', text: 'Ошибка удаления: ' + error.message })
+      return
+    }
     fetchServices()
   }
 
@@ -62,6 +102,13 @@ export default function AdminServicesPage() {
       {isEditing ? (
         <form onSubmit={handleSave} className="bg-brand-card p-6 rounded-lg border border-gray-800 space-y-4 max-w-2xl">
           <h2 className="text-xl font-bold text-white mb-4">{formData.id ? 'Редактировать' : 'Новая'} услугу</h2>
+
+          {status && (
+            <div className={`p-3 rounded text-sm ${status.type === 'error' ? 'bg-red-900/50 text-red-200' : 'bg-green-900/50 text-green-200'}`}>
+              {status.text}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-gray-400 mb-1">Название</label>
@@ -85,7 +132,7 @@ export default function AdminServicesPage() {
             <textarea required rows={3} value={formData.short_description} onChange={e => setFormData({...formData, short_description: e.target.value})} className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white focus:border-brand-accent" />
           </div>
           <div className="flex gap-4 pt-2">
-            <button type="submit" className="bg-brand-accent text-white font-bold py-2 px-6 rounded hover:bg-brand-accent-hover">Сохранить</button>
+            <button type="submit" disabled={saving} className="bg-brand-accent text-white font-bold py-2 px-6 rounded hover:bg-brand-accent-hover disabled:opacity-50">{saving ? 'Сохранение...' : 'Сохранить'}</button>
             <button type="button" onClick={() => setIsEditing(false)} className="bg-gray-700 text-white font-bold py-2 px-6 rounded hover:bg-gray-600">Отмена</button>
           </div>
         </form>
@@ -101,6 +148,9 @@ export default function AdminServicesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
+              {services.length === 0 && (
+                <tr><td colSpan={4} className="p-4 text-gray-500">Услуг пока нет.</td></tr>
+              )}
               {services.map((s) => (
                 <tr key={s.id} className="hover:bg-gray-800/50">
                   <td className="p-4">{s.order}</td>

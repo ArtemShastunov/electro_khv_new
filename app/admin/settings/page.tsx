@@ -12,8 +12,11 @@ export default function AdminSettingsPage() {
   useEffect(() => {
     const fetchSettings = async () => {
       const { data, error } = await supabase.from('settings').select('*').limit(1).single()
-      if (data) setSettings(data)
-      if (error) console.error('Ошибка загрузки настроек:', error)
+      if (data) {
+        setSettings(data)
+      } else {
+        setStatus({ type: 'error', text: 'Настройки не найдены в таблице settings: ' + (error?.message ?? 'пусто') })
+      }
       setLoading(false)
     }
     fetchSettings()
@@ -23,7 +26,7 @@ export default function AdminSettingsPage() {
     e.preventDefault()
     setSaving(true)
     setStatus(null)
-    
+
     const { error } = await supabase
       .from('settings')
       .update({
@@ -38,7 +41,12 @@ export default function AdminSettingsPage() {
       .eq('id', settings.id)
 
     if (error) {
-      setStatus({ type: 'error', text: 'Ошибка сохранения: ' + error.message })
+      setStatus({
+        type: 'error',
+        text: error.code === '42501'
+          ? 'Отказано политикой RLS. Нужны политики для роли authenticated (см. supabase-setup.sql).'
+          : 'Ошибка сохранения: ' + error.message
+      })
     } else {
       setStatus({ type: 'success', text: 'Настройки успешно сохранены!' })
     }
@@ -46,6 +54,7 @@ export default function AdminSettingsPage() {
   }
 
   if (loading) return <p>Загрузка...</p>
+  if (!settings) return <p className="text-red-400">Не удалось загрузить настройки.</p>
 
   return (
     <div className="max-w-3xl">

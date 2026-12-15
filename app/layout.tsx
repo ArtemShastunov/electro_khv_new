@@ -12,6 +12,10 @@ export const metadata: Metadata = {
   description: "Частный мастер с 10-летним опытом. Сборка щитов, монтаж проводки в Хабаровске. Договор, гарантия.",
 };
 
+// Контакты тянутся из таблицы settings — без force-dynamic телефон в шапке
+// останется закешированным после правки в админке
+export const dynamic = 'force-dynamic'
+
 export default async function RootLayout({
   children,
 }: Readonly<{

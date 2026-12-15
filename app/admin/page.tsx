@@ -6,10 +6,15 @@ import { supabase } from '../../lib/supabase'
 export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
 
   const fetchLeads = async () => {
     const { data, error } = await supabase.from('leads').select('*').order('created_at', { ascending: false })
-    if (data) setLeads(data)
+    if (error) {
+      setStatus({ type: 'error', text: 'Ошибка загрузки заявок: ' + error.message })
+    } else {
+      setLeads(data ?? [])
+    }
     setLoading(false)
   }
 
@@ -19,13 +24,24 @@ export default function AdminLeadsPage() {
 
   const deleteLead = async (id: number) => {
     if (!confirm('Удалить эту заявку?')) return
-    await supabase.from('leads').delete().eq('id', id)
+    const { error } = await supabase.from('leads').delete().eq('id', id)
+    if (error) {
+      setStatus({ type: 'error', text: 'Ошибка удаления: ' + error.message })
+      return
+    }
+    setStatus({ type: 'success', text: 'Заявка удалена.' })
     fetchLeads() // Обновляем список
   }
 
   return (
     <div>
       <h1 className="text-3xl font-bold text-white mb-6">Входящие заявки</h1>
+
+      {status && (
+        <div className={`p-4 rounded mb-6 ${status.type === 'error' ? 'bg-red-900/50 text-red-200' : 'bg-green-900/50 text-green-200'}`}>
+          {status.text}
+        </div>
+      )}
       
       {loading ? (
         <p>Загрузка...</p>

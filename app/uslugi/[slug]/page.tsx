@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import LeadForm from '../../components/LeadForm'
 
+// Данные меняются через админку — отключаем кэш, иначе правки не видны
+export const dynamic = 'force-dynamic'
+
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   
