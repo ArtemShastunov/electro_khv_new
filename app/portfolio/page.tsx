@@ -1,5 +1,7 @@
 import { supabase } from '../../lib/supabase'
+import { getPortfolioImages } from '../../lib/portfolio'
 import Link from 'next/link'
+import PortfolioCard from '../components/PortfolioCard'
 
 // Данные меняются через админку — отключаем кэш, иначе правки не видны
 export const dynamic = 'force-dynamic'
@@ -53,22 +55,12 @@ export default async function PortfolioPage({
         {/* Сетка */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {items?.map((item) => (
-            <div key={item.id} className="group bg-brand-card rounded-lg overflow-hidden border border-gray-800 hover:border-brand-accent transition-colors">
-              <div className="relative aspect-video overflow-hidden">
-                {item.image_url ? (
-                  <img src={item.image_url} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-gray-600 bg-brand-dark">Нет фото</div>
-                )}
-              </div>
-              <div className="p-5">
-                <div className="text-xs font-bold text-brand-accent uppercase tracking-wider mb-2">
-                  {categories.find(c => c.id === item.category)?.name || item.category}
-                </div>
-                <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-400">{item.description}</p>
-              </div>
-            </div>
+            <PortfolioCard
+              key={item.id}
+              item={{ id: item.id, title: item.title, description: item.description }}
+              images={getPortfolioImages(item)}
+              categoryName={categories.find(c => c.id === item.category)?.name || item.category}
+            />
           ))}
           {items?.length === 0 && (
             <div className="col-span-full text-center py-20 text-gray-500">

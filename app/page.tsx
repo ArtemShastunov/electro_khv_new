@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { supabase } from '../lib/supabase'
+import { getPortfolioImages } from '../lib/portfolio'
 import Calculator from './components/Calculator'
 import LeadForm from './components/LeadForm'
 
@@ -125,10 +126,12 @@ export default async function Home() {
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {portfolio?.map((item) => (
+            {portfolio?.map((item) => {
+              const photos = getPortfolioImages(item)
+              return (
               <div key={item.id} className="group relative overflow-hidden rounded-lg bg-brand-card aspect-video border border-gray-800 animate-fade-in-up cursor-pointer">
-                {item.image_url ? (
-                  <img src={item.image_url} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                {photos[0] ? (
+                  <img src={photos[0].url} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-600">Нет фото</div>
                 )}
@@ -138,9 +141,13 @@ export default async function Home() {
                     {item.category === 'shield' ? 'Щиты' : item.category === 'house' ? 'Дом' : item.category === 'office' ? 'Офис' : 'Квартира'}
                   </div>
                   <h3 className="text-lg font-bold text-white">{item.title}</h3>
+                  {photos.length > 1 && (
+                    <span className="text-xs text-gray-300">{photos.length} фото</span>
+                  )}
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>

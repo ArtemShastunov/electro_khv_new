@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
+import { getPortfolioImages, type PortfolioImage } from '../../../lib/portfolio'
 
 export default function AdminPortfolioPage() {
   const [items, setItems] = useState<any[]>([])
@@ -11,6 +12,10 @@ export default function AdminPortfolioPage() {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
+
+  // Галерея в редактировании живёт отдельно от formData: это ещё не
+  // сохранённое состояние, отменять его нужно вместе с формой.
+  const [gallery, setGallery] = useState<PortfolioImage[]>([])
 
   const fetchItems = async () => {
     const { data, error } = await supabase.from('portfolio').select('*').order('id', { ascending: false })
@@ -27,48 +32,71 @@ export default function AdminPortfolioPage() {
   const handleEdit = (item: any) => {
     setStatus(null)
     setFormData(item)
+    setGallery(getPortfolioImages(item))
     setIsEditing(true)
   }
 
   const handleAddNew = () => {
     setStatus(null)
-    setFormData({ title: '', category: 'shield', description: '', image_url: '' })
+    setFormData({ title: '', category: 'shield', description: '' })
+    setGallery([])
     setIsEditing(true)
   }
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    if (files.length === 0) return
+
     try {
       setUploading(true)
       setStatus(null)
-      if (!e.target.files || e.target.files.length === 0) return
 
-      const file = e.target.files[0]
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`
+      const uploaded: PortfolioImage[] = []
 
-      // Загружаем в Supabase Storage
-      const { error: uploadError } = await supabase.storage
-        .from('portfolio')
-        .upload(fileName, file, { cacheControl: '3600', upsert: false })
+      for (const file of files) {
+        const fileExt = file.name.split('.').pop()
+        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`
 
-      if (uploadError) {
-        throw new Error(
-          uploadError.message.includes('Bucket not found') || uploadError.message.includes('not found')
-            ? 'Бакет "portfolio" не найден в Supabase Storage. Создайте публичный бакет с именем portfolio.'
-            : uploadError.message
-        )
+        const { error: uploadError } = await supabase.storage
+          .from('portfolio')
+          .upload(fileName, file, { cacheControl: '3600', upsert: false })
+
+        if (uploadError) {
+          throw new Error(
+            uploadError.message.includes('not found')
+              ? 'Бакет "portfolio" не найден в Supabase Storage. Выполните supabase-setup.sql.'
+              : `Файл ${file.name}: ${uploadError.message}`
+          )
+        }
+
+        const { data } = supabase.storage.from('portfolio').getPublicUrl(fileName)
+        uploaded.push({ url: data.publicUrl, name: file.name })
       }
 
-      // Получаем публичную ссылку
-      const { data } = supabase.storage.from('portfolio').getPublicUrl(fileName)
-
-      setFormData((prev: any) => ({ ...prev, image_url: data.publicUrl }))
-      setStatus({ type: 'success', text: 'Фото загружено. Не забудьте нажать "Сохранить".' })
+      setGallery((prev) => [...prev, ...uploaded])
+      setStatus({
+        type: 'success',
+        text: `Загружено фото: ${uploaded.length}. Не забудьте нажать "Сохранить".`,
+      })
     } catch (error: any) {
       setStatus({ type: 'error', text: 'Ошибка загрузки фото: ' + error.message })
     } finally {
       setUploading(false)
+      // Позволяет выбрать те же файлы повторно
+      e.target.value = ''
     }
+  }
+
+  const handleRemoveImage = (index: number) => {
+    setGallery((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleMakeCover = (index: number) => {
+    setGallery((prev) => {
+      const next = [...prev]
+      const [picked] = next.splice(index, 1)
+      return [picked, ...next]
+    })
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -82,7 +110,9 @@ export default function AdminPortfolioPage() {
         title: formData.title?.trim(),
         category: formData.category,
         description: formData.description,
-        image_url: formData.image_url || null,
+        images: gallery,
+        // Обложка дублируется в image_url для совместности со старым выводом
+        image_url: gallery[0]?.url || null,
       }
 
       if (!payload.title) throw new Error('Название объекта не может быть пустым')
@@ -94,8 +124,10 @@ export default function AdminPortfolioPage() {
       if (error) {
         throw new Error(
           error.code === '42501'
-            ? 'Отказано политикой RLS. Нужны политики для роли authenticated (см. supabase-setup.sql).'
-            : error.message
+            ? 'Отказано политикой RLS. Выполните supabase-setup.sql.'
+            : error.code === '42703'
+              ? 'Колонка images отсутствует. Выполните supabase-setup.sql в SQL Editor.'
+              : error.message
         )
       }
 
@@ -147,22 +179,69 @@ export default function AdminPortfolioPage() {
             <input required type="text" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white focus:border-brand-accent" />
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Категория</label>
-              <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white focus:border-brand-accent">
-                <option value="apartment">Квартира</option>
-                <option value="house">Дом</option>
-                <option value="office">Офис</option>
-                <option value="shield">Щиты</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Фотография</label>
-              <input type="file" accept="image/*" disabled={uploading} onChange={handleImageUpload} className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-brand-accent file:text-white hover:file:bg-brand-accent-hover" />
-              {uploading && <p className="text-brand-accent text-xs mt-1">Загрузка...</p>}
-              {formData.image_url && <img src={formData.image_url} alt="Фото работы" className="mt-4 h-32 rounded object-cover border border-gray-700" />}
-            </div>
+          <div>
+            <label className="block text-sm text-gray-400 mb-1">Категория</label>
+            <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white focus:border-brand-accent">
+              <option value="apartment">Квартира</option>
+              <option value="house">Дом</option>
+              <option value="office">Офис</option>
+              <option value="shield">Щиты</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm text-gray-400 mb-1">
+              Фотографии ({gallery.length})
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={uploading}
+              onChange={handleImageUpload}
+              className="w-full px-4 py-2 bg-brand-dark border border-gray-700 rounded text-white file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-brand-accent file:text-white hover:file:bg-brand-accent-hover"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Можно выбрать несколько файлов сразу. Первое фото — обложка карточки.
+            </p>
+            {uploading && <p className="text-brand-accent text-xs mt-1">Загрузка...</p>}
+
+            {gallery.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {gallery.map((img, index) => (
+                  <div key={img.url} className="relative group">
+                    <img
+                      src={img.url}
+                      alt={img.name || `Фото ${index + 1}`}
+                      className="w-full h-24 object-cover rounded border border-gray-700"
+                    />
+                    {index === 0 && (
+                      <span className="absolute top-1 left-1 bg-brand-accent text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                        Обложка
+                      </span>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 flex bg-brand-dark/90 text-[10px] opacity-0 group-hover:opacity-100 transition-opacity">
+                      {index !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleMakeCover(index)}
+                          className="flex-1 py-1 text-blue-300 hover:text-blue-200"
+                        >
+                          В обложку
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(index)}
+                        className="flex-1 py-1 text-red-400 hover:text-red-300"
+                      >
+                        Удалить
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
@@ -178,11 +257,20 @@ export default function AdminPortfolioPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {items.length === 0 && <p className="text-gray-500">Работ пока нет.</p>}
-          {items.map((item) => (
+          {items.map((item) => {
+            const photos = getPortfolioImages(item)
+            return (
             <div key={item.id} className="bg-brand-card rounded-lg overflow-hidden border border-gray-800 flex flex-col">
-              {item.image_url && <img src={item.image_url} alt={item.title} className="w-full h-48 object-cover" />}
+              {photos[0] ? (
+                <img src={photos[0].url} alt={item.title} className="w-full h-48 object-cover" />
+              ) : (
+                <div className="w-full h-48 flex items-center justify-center text-gray-600 bg-brand-dark">Нет фото</div>
+              )}
               <div className="p-4 flex-grow flex flex-col">
                 <h3 className="font-bold text-white text-lg">{item.title}</h3>
+                {photos.length > 1 && (
+                  <span className="text-xs text-brand-accent font-medium mb-2">{photos.length} фото</span>
+                )}
                 <p className="text-sm text-gray-400 mb-4 flex-grow">{item.description}</p>
                 <div className="flex gap-4 mt-auto pt-4 border-t border-gray-800">
                   <button onClick={() => handleEdit(item)} className="text-blue-400 hover:text-blue-300 text-sm">Редактировать</button>
@@ -190,7 +278,8 @@ export default function AdminPortfolioPage() {
                 </div>
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
