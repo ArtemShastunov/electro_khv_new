@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { supabase } from '../lib/supabase'
 import { getPortfolioImages } from '../lib/portfolio'
+import PortfolioCard from './components/PortfolioCard'
 import Calculator from './components/Calculator'
 import LeadForm from './components/LeadForm'
 
@@ -126,28 +127,15 @@ export default async function Home() {
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {portfolio?.map((item) => {
-              const photos = getPortfolioImages(item)
-              return (
-              <div key={item.id} className="group relative overflow-hidden rounded-lg bg-brand-card aspect-video border border-gray-800 animate-fade-in-up cursor-pointer">
-                {photos[0] ? (
-                  <img src={photos[0].url} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-gray-600">Нет фото</div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-brand-dark via-transparent to-transparent opacity-90"></div>
-                <div className="absolute bottom-0 left-0 p-6 w-full transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                  <div className="text-xs font-bold text-brand-accent uppercase tracking-wider mb-1">
-                    {item.category === 'shield' ? 'Щиты' : item.category === 'house' ? 'Дом' : item.category === 'office' ? 'Офис' : 'Квартира'}
-                  </div>
-                  <h3 className="text-lg font-bold text-white">{item.title}</h3>
-                  {photos.length > 1 && (
-                    <span className="text-xs text-gray-300">{photos.length} фото</span>
-                  )}
-                </div>
-              </div>
-              )
-            })}
+            {portfolio?.map((item) => (
+              <PortfolioCard
+                key={item.id}
+                variant="cover"
+                item={{ id: item.id, title: item.title }}
+                images={getPortfolioImages(item)}
+                categoryName={item.category === 'shield' ? 'Щиты' : item.category === 'house' ? 'Дом' : item.category === 'office' ? 'Офис' : 'Квартира'}
+              />
+            ))}
           </div>
         </div>
       </section>
